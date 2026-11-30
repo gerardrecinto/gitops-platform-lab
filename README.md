@@ -1,5 +1,7 @@
 # gitops-platform-lab
 
+[![ci](https://github.com/gerardrecinto/gitops-platform-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/gerardrecinto/gitops-platform-lab/actions/workflows/ci.yml)
+
 A small Kubernetes platform managed by Flux: a Postgres database with backup and restore, a service on top of it, metrics and alerts, and OpenTofu for the AWS side. It runs on a laptop with kind and needs no cloud account.
 
 Every check in [What was tested](#what-was-tested) was run on a real kind cluster, and the AWS modules ship with unit tests, scans and a CI workflow.
@@ -90,6 +92,7 @@ Run on 2026-11-30 on one laptop (macOS, Docker Desktop with 4 CPUs and 7.6 GB, k
 | `tflint --recursive`, `trivy config` (HIGH, CRITICAL) on `infra/` and `apps/` | no findings |
 | `scripts/local-up.sh --oci` on kind: Flux installs CloudNativePG and kube-prometheus-stack, then configs, then apps, in order | all three Kustomizations Ready |
 | `scripts/test.sh` | 9 of 9 pass: ordering, 2 ready instances, API write and read through Postgres, alert rule loaded, Postgres metrics scraped, dashboard loaded in Grafana, cross-namespace connection blocked, deleted PDB restored by Flux, primary killed and replaced with the API still serving |
+| GitHub Actions on `main`: `infra`, `manifests`, `e2e (oci)` and `e2e (git)`, where Flux pulls this repo from GitHub on a fresh runner | all four jobs pass (run 46400299595) |
 | `scripts/restore-test.sh` | pass: backup, a later write, restore into a new cluster, both rows present. About 60 seconds on a tiny database |
 
 Problems found while running it, now fixed in the repo: Grafana was OOM-killed at a 256 Mi limit (now 640 Mi), and the default-deny policy blocked the operator from the restore target until the policy allowed `orders-db-restored`.
