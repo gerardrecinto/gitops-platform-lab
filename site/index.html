@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gitops-platform-lab: Flux GitOps with a restorable Postgres on Kubernetes and AWS</title>
+<meta name="description" content="Flux builds CloudNativePG, Prometheus alerts and a replicated Postgres in order, backs it up to S3 and proves restore. OpenTofu modules for VPC, EKS, ECR, ECS Fargate and S3.">
+<link rel="canonical" href="https://gerardrecinto.github.io/gitops-platform-lab/"><link rel="icon" href="favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#0b0f14">
+<meta property="og:type" content="website"><meta property="og:title" content="gitops-platform-lab"><meta property="og:description" content="Flux builds CloudNativePG, Prometheus alerts and a replicated Postgres in order, backs it up to S3 and proves restore. OpenTofu modules for VPC, EKS, ECR, ECS Fargate and S3."><meta property="og:url" content="https://gerardrecinto.github.io/gitops-platform-lab/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "gitops-platform-lab", "codeRepository": "https://github.com/gerardrecinto/gitops-platform-lab", "programmingLanguage": ["HCL", "YAML", "Shell"], "author": {"@type": "Person", "name": "Gerard Louis Recinto"}, "license": "https://opensource.org/licenses/MIT"}</script>
+<style>
+:root{--bg:#0b0f14;--bg2:#10161d;--card:#121921;--line:#1f2a35;--fg:#e8eef4;--muted:#93a3b4;--accent:#2dd4bf;--accent2:#38bdf8;--ok:#10b981}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f7f9fb;--bg2:#eef2f6;--card:#fff;--line:#dbe3ea;--fg:#0f1720;--muted:#53657a;--accent:#0d9488;--accent2:#0284c7;--ok:#059669}}
+:root[data-theme=light]{--bg:#f7f9fb;--bg2:#eef2f6;--card:#fff;--line:#dbe3ea;--fg:#0f1720;--muted:#53657a;--accent:#0d9488;--accent2:#0284c7;--ok:#059669}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:5rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1rem/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent2)}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:.1em .4em}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:1rem;overflow-x:auto;margin:0;line-height:1.5}pre code{background:none;border:0;padding:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 1.25rem}
+header.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:1.25rem;height:3.6rem}.brand{font-weight:700;color:var(--fg);text-decoration:none}
+.nav a.l{color:var(--muted);text-decoration:none;font-size:.92rem}.nav a.l:hover{color:var(--fg)}.sp{flex:1}
+@media(max-width:760px){.nav a.l{display:none}}
+.icon,.btn{font:inherit;cursor:pointer}.icon{background:none;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:.3rem .6rem}
+.btn{display:inline-block;padding:.65rem 1.1rem;border-radius:10px;border:1px solid var(--line);color:var(--fg);text-decoration:none;font-weight:600;background:var(--card)}
+.btn.primary{background:var(--accent);color:#04201c;border-color:var(--accent)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.hero{padding:4.5rem 0 3rem;background:radial-gradient(900px 400px at 20% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent)}
+h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;letter-spacing:-.03em;margin:0 0 1rem;max-width:20ch}
+.lead{color:var(--muted);font-size:1.15rem;max-width:64ch;margin:0 0 1.6rem}.row{display:flex;flex-wrap:wrap;gap:.7rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.6rem 0 0;padding:0;list-style:none}
+.chips li{font-size:.82rem;border:1px solid var(--line);border-radius:999px;padding:.2rem .7rem;color:var(--muted);background:var(--card)}
+section{padding:3rem 0;border-top:1px solid var(--line)}h2{font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .5rem}
+.sub{color:var(--muted);margin:0 0 1.6rem;max-width:72ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem 1.2rem}.card h3{margin:.1rem 0 .4rem;font-size:1.02rem}.card p{margin:0 0 .5rem;color:var(--muted);font-size:.94rem}
+.stat b{display:block;font-size:2rem;letter-spacing:-.02em;color:var(--accent)}.stat span{color:var(--muted);font-size:.9rem}
+.tag{font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.94rem}
+th,td{text-align:left;padding:.65rem .9rem;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600;background:var(--bg2)}tr:last-child td{border-bottom:0}
+.ok{color:var(--ok);font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem}
+.steps{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+.steps button{font:inherit;cursor:pointer;background:var(--bg2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:.5rem .8rem}
+.steps button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg2))}
+label{display:block;font-size:.9rem;font-weight:600;margin:.8rem 0 .2rem}input[type=range]{width:100%;accent-color:var(--accent)}output{color:var(--accent);font-weight:700}
+.flow{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem}.flow svg{min-width:720px;width:100%;height:auto}
+.flow text{fill:var(--fg);font:600 12px system-ui,sans-serif}.flow .m{fill:var(--muted);font-weight:400;font-size:10.5px}
+.flow rect.b{fill:var(--bg2);stroke:var(--line)}.flow rect.a{fill:color-mix(in srgb,var(--accent) 14%,var(--bg2));stroke:var(--accent)}.flow path{stroke:var(--muted);fill:none;stroke-width:1.4}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}@media(max-width:760px){.cols{grid-template-columns:1fr}}
+footer{padding:2rem 0;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header class="nav"><div class="wrap"><a class="brand" href="#top">gitops-platform-lab</a><a class="l" href="#proof">Results</a><a class="l" href="#flux">Flux order</a><a class="l" href="#tests">Tests</a><a class="l" href="#aws">AWS</a><a class="l" href="#run">Run</a><span class="sp"></span>
+<a class="l" href="https://github.com/gerardrecinto/gitops-platform-lab">GitHub</a><button class="icon" id="theme" aria-label="Toggle light and dark theme">Theme</button></div></header>
+<main id="top">
+<section class="hero" style="border-top:0"><div class="wrap">
+<span class="tag">Flux &middot; CloudNativePG &middot; OpenTofu &middot; AWS</span>
+<h1>A Flux platform with a database you can restore</h1>
+<p class="lead">Git is the only way in. Flux builds the operators, the alerts and a replicated Postgres in order, backs it up to S3, and a script proves the backup restores. The AWS side is OpenTofu: VPC, EKS, ECR, ECS Fargate and a locked-down backup bucket.</p>
+<div class="row"><a class="btn primary" href="#run">Run it in 10 minutes</a><a class="btn" href="https://github.com/gerardrecinto/gitops-platform-lab">View the code</a></div>
+<ul class="chips"><li>FluxCD</li><li>OpenTofu</li><li>EKS</li><li>ECS Fargate</li><li>ECR</li><li>CloudNativePG</li><li>Prometheus</li><li>kind</li><li>GitHub Actions</li></ul>
+</div></section>
+<section id="proof"><div class="wrap"><h2>What ran</h2><p class="sub">Every number below came from a real run on kind and on GitHub Actions.</p>
+<div class="grid">
+<div class="card stat"><b>9 / 9</b><span>end-to-end assertions on a kind cluster</span></div>
+<div class="card stat"><b>18 / 18</b><span>OpenTofu tests across 5 AWS modules</span></div>
+<div class="card stat"><b>55 / 55</b><span>rendered manifests pass strict schema checks</span></div>
+<div class="card stat"><b>4 / 4</b><span>CI jobs green on main, including Flux pulling from GitHub</span></div>
+<div class="card stat"><b>~60 s</b><span>backup, write, restore into a new cluster, compare rows</span></div></div></div></section>
+<section id="flux"><div class="wrap"><h2>Reconciliation order</h2><p class="sub">Three Flux Kustomizations with <code>dependsOn</code>, <code>prune</code> and <code>wait</code>. Pick a stage.</p>
+<div class="panel"><div class="steps" id="steps"></div><div class="cols"><div><div class="tag">Path</div><p><code id="s-path"></code></p><div class="tag">What it does</div><p id="s-what"></p></div><div><div class="tag">Waits for</div><p id="s-dep"></p></div></div></div>
+<div class="flow" style="margin-top:1rem"><svg viewBox="0 0 860 150" role="img" aria-label="Git to Flux to controllers, configs, apps, Postgres and S3"><defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#93a3b4" stroke="none"/></marker></defs>
+<rect class="b" x="10" y="50" width="90" height="46" rx="9"/><text x="55" y="78" text-anchor="middle">Git</text>
+<rect class="a" x="130" y="50" width="90" height="46" rx="9"/><text x="175" y="78" text-anchor="middle">Flux</text>
+<rect class="b" x="250" y="50" width="120" height="46" rx="9"/><text x="310" y="70" text-anchor="middle">controllers</text><text class="m" x="310" y="86" text-anchor="middle">CNPG, Prometheus</text>
+<rect class="b" x="400" y="50" width="110" height="46" rx="9"/><text x="455" y="70" text-anchor="middle">configs</text><text class="m" x="455" y="86" text-anchor="middle">alerts, dashboard</text>
+<rect class="b" x="540" y="50" width="110" height="46" rx="9"/><text x="595" y="70" text-anchor="middle">apps</text><text class="m" x="595" y="86" text-anchor="middle">API + Postgres</text>
+<rect class="a" x="690" y="12" width="150" height="46" rx="9"/><text x="765" y="32" text-anchor="middle">Postgres x2</text><text class="m" x="765" y="48" text-anchor="middle">primary + replica</text>
+<rect class="b" x="690" y="88" width="150" height="46" rx="9"/><text x="765" y="108" text-anchor="middle">S3</text><text class="m" x="765" y="124" text-anchor="middle">WAL + base backups</text>
+<path d="M100 73H128" marker-end="url(#ar)"/><path d="M220 73H248" marker-end="url(#ar)"/><path d="M370 73H398" marker-end="url(#ar)"/><path d="M510 73H538" marker-end="url(#ar)"/><path d="M650 73L688 40" marker-end="url(#ar)"/><path d="M765 58V86" marker-end="url(#ar)"/></svg></div></div></section>
+<section id="tests"><div class="wrap"><h2>What the tests check</h2><p class="sub">From <code>scripts/test.sh</code> and <code>scripts/restore-test.sh</code>.</p>
+<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
+<tr><td>Flux Kustomizations Ready, apps depends on infra-configs</td><td class="ok">pass</td></tr>
+<tr><td>orders-db has 2 ready instances</td><td class="ok">pass</td></tr>
+<tr><td>API writes and reads a row through Postgres</td><td class="ok">pass</td></tr>
+<tr><td>PostgresInstanceDown rule loaded; Postgres metrics scraped</td><td class="ok">pass</td></tr>
+<tr><td>Grafana loaded the Postgres dashboard</td><td class="ok">pass</td></tr>
+<tr><td>A pod in another namespace cannot reach Postgres</td><td class="ok">pass</td></tr>
+<tr><td>Flux restores a deleted PodDisruptionBudget</td><td class="ok">pass</td></tr>
+<tr><td>Kill the primary: replica promoted, API keeps serving</td><td class="ok">pass</td></tr>
+<tr><td>Backup, later write, restore to a new cluster, both rows present</td><td class="ok">pass</td></tr></tbody></table></div></section>
+<section id="aws"><div class="wrap"><h2>AWS modules</h2><p class="sub">OpenTofu, provider boundary at <code>infra/modules/aws</code>. Each module has <code>tofu test</code> cases that check the guardrails below.</p>
+<div class="grid">
+<div class="card"><span class="tag">network</span><h3>VPC</h3><p>Public and private subnets per AZ, NAT, S3 gateway endpoint, default security group with no rules.</p></div>
+<div class="card"><span class="tag">eks</span><h3>EKS</h3><p>Secrets encrypted with a rotating KMS key, API access entries, IRSA provider, nodes require IMDSv2, EBS CSI driver.</p></div>
+<div class="card"><span class="tag">backup-store</span><h3>S3 backups</h3><p>Private, versioned, KMS-encrypted, TLS-only. One IAM role that only the database service accounts can assume.</p></div>
+<div class="card"><span class="tag">ecr</span><h3>ECR</h3><p>Immutable tags, scan on push, KMS encryption, lifecycle rules, pull-only repository policy.</p></div>
+<div class="card"><span class="tag">ecs-service</span><h3>ECS Fargate</h3><p>Circuit breaker with rollback, CPU autoscaling, read-only root filesystem, no public IP. Rejects <code>:latest</code>.</p></div>
+<div class="card"><span class="tag">scans</span><h3>Static checks</h3><p>tofu fmt and validate, tflint, and trivy at HIGH and CRITICAL run in CI on every change.</p></div></div></div></section>
+<section id="choices"><div class="wrap"><h2>Design choices</h2><div class="grid">
+<div class="card"><h3>CloudNativePG over RDS</h3><p>Same database layer on any Kubernetes, with backup, failover and metrics behind one resource.</p></div>
+<div class="card"><h3>Cloud details stop at the overlay</h3><p>The base knows nothing about AWS. Another cloud is a new overlay and a new module.</p></div>
+<div class="card"><h3>Flux over a push pipeline</h3><p>CI never holds cluster credentials. Drift is put back by the controller.</p></div>
+<div class="card"><h3>Runbooks next to the alerts</h3><p>Instance down, replication lag, backup failing and restore, each with the commands.</p></div></div></div></section>
+<section id="run"><div class="wrap"><h2>Run it</h2><p class="sub">Docker, kind, kubectl and flux. About 10 minutes.</p>
+<div style="display:flex;gap:.5rem;margin-bottom:.5rem"><button class="icon" data-copy="cmd">Copy</button></div>
+<pre><code id="cmd">git clone https://github.com/gerardrecinto/gitops-platform-lab && cd gitops-platform-lab
+scripts/local-up.sh --oci
+scripts/test.sh
+scripts/restore-test.sh
+kind delete cluster --name platform-lab</code></pre></div></section>
+</main>
+<footer><div class="wrap">Gerard Louis Recinto &middot; <a href="https://github.com/gerardrecinto/gitops-platform-lab">Source on GitHub</a> &middot; MIT licensed</div></footer>
+<script>
+const r=document.documentElement,k='theme';const s=localStorage.getItem(k);if(s)r.dataset.theme=s;
+document.getElementById('theme').onclick=()=>{const d=r.dataset.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');const n=d==='light'?'dark':'light';r.dataset.theme=n;localStorage.setItem(k,n)};
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(document.getElementById(b.dataset.copy).innerText);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)});
+
+const S=[["1 infra-controllers", "./infrastructure/controllers/&lt;env&gt;", "HelmReleases for CloudNativePG and kube-prometheus-stack (pinned chart versions). Installs the CRDs and operators everything else needs. Waits until both releases are healthy.", "Nothing. First in line."], ["2 infra-configs", "./infrastructure/configs/&lt;env&gt;", "Postgres alert rules and the Grafana dashboard, plus the local S3-compatible store on kind or the gp3 StorageClass on AWS.", "dependsOn infra-controllers: the PrometheusRule CRD must exist."], ["3 apps", "./apps/&lt;env&gt;", "orders-db (CloudNativePG, 2 instances) and orders-api (PostgREST) with probes, limits, restricted pod security, PodDisruptionBudget, NetworkPolicy and a daily backup. Substitutes BACKUP_ROLE_ARN and BACKUP_BUCKET on AWS.", "dependsOn infra-configs: the object store and rules are ready before the database starts archiving."]];const box=document.getElementById('steps');
+function show(i){[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));document.getElementById('s-path').innerHTML=S[i][1];document.getElementById('s-what').textContent=S[i][2];document.getElementById('s-dep').textContent=S[i][3]}
+S.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.onclick=()=>show(i);box.appendChild(b)});show(0);
+
+</script></body></html>
