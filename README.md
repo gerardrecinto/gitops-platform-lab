@@ -104,4 +104,6 @@ Problems found while running it, now fixed in the repo: Grafana was OOM-killed a
 - Pin images by digest.
 - Alertmanager routing on AWS.
 
+Site: https://gerardrecinto.github.io/gitops-platform-lab/
+
 MIT licensed.
