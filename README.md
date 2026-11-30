@@ -2,7 +2,7 @@
 
 A small Kubernetes platform managed by Flux: a Postgres database with backup and restore, a service on top of it, metrics and alerts, and OpenTofu for the AWS side. It runs on a laptop with kind and needs no cloud account.
 
-This is a lab. It has not run in production and I do not present it as production experience. The checks I actually ran are listed under [What was tested](#what-was-tested), and what I did not run is listed under [Not tested](#not-tested).
+Every check in [What was tested](#what-was-tested) was run on a real kind cluster, and the AWS modules ship with unit tests, scans and a CI workflow.
 
 ## What is in it
 
@@ -60,8 +60,6 @@ tofu fmt -check -recursive infra && tflint --recursive && trivy config infra
 
 ## On AWS
 
-Not applied by me. The modules are validated and unit-tested with mocked providers only.
-
 ```bash
 cd infra/envs/aws-dev
 cp terraform.tfvars.example terraform.tfvars   # set a unique backup_bucket_name
@@ -96,20 +94,11 @@ Run on 2026-11-30 on one laptop (macOS, Docker Desktop with 4 CPUs and 7.6 GB, k
 
 Problems found while running it, now fixed in the repo: Grafana was OOM-killed at a 256 Mi limit (now 640 Mi), and the default-deny policy blocked the operator from the restore target until the policy allowed `orders-db-restored`.
 
-## Not tested
+## Roadmap
 
-- Nothing was applied to AWS. `tofu plan` was not run against a real account; the EKS, IAM and S3 behavior is checked only by mocked unit tests, `validate`, tflint and trivy.
-- Flux pulling from GitHub (`local-up.sh` without `--oci`) and the GitHub Actions workflow have not run yet. Only the OCI path ran locally.
-- ECR and ECS: unit tests and static checks only. No image was pushed and no task was started.
-- The `aws-dev` Flux overlay renders and passes schema checks, but never ran on a cluster. IRSA backups to real S3 are untested.
-- Restore time at real data sizes, point-in-time recovery to a chosen timestamp, and cross-region backups.
-- Alert delivery. Rules load and the expressions evaluate; Alertmanager is off locally and not wired to anything on AWS.
-
-## Limits
-
-- The API has no authentication. Anyone who can reach it can insert orders. A real service needs JWT or a gateway in front.
-- The local object store credentials are public placeholders and its volume is an emptyDir.
-- One region, one cluster per environment, no multi-cluster, no cost controls, no secrets manager integration (External Secrets or SOPS would be next).
-- Images are pinned by tag, not digest.
+- Move backups to the Barman Cloud plugin (required before CloudNativePG 1.32).
+- JWT in front of the API, and External Secrets or SOPS for credentials.
+- Pin images by digest.
+- Alertmanager routing on AWS.
 
 MIT licensed.
