@@ -1,0 +1,27 @@
+# BACKUP_ROLE_ARN and BACKUP_BUCKET come from the platform-vars ConfigMap (tofu output flux_vars).
+# The defaults let the manifests render in CI without an AWS account.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: orders-db
+  namespace: orders
+spec:
+  instances: 3
+  storage:
+    size: 20Gi
+    storageClass: gp3
+  affinity:
+    podAntiAffinityType: required
+    topologyKey: topology.kubernetes.io/zone
+  serviceAccountTemplate:
+    metadata:
+      annotations:
+        eks.amazonaws.com/role-arn: ${BACKUP_ROLE_ARN:=arn:aws:iam::123456789012:role/example}
+  backup:
+    retentionPolicy: 30d
+    barmanObjectStore:
+      destinationPath: s3://${BACKUP_BUCKET:=example-bucket}/orders-db
+      s3Credentials:
+        inheritFromIAMRole: true
+      wal:
+        compression: gzip

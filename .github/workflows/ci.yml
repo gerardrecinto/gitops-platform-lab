@@ -1,0 +1,103 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  TOFU_VERSION: 1.13.10
+  FLUX_VERSION: 2.10.1
+  KUBECONFORM_VERSION: v0.8.0
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+      - uses: terraform-linters/setup-tflint@v6
+      - name: fmt
+        run: tofu fmt -check -recursive infra
+      - name: validate and test each module and the env
+        run: |
+          for d in infra/modules/aws/* infra/envs/aws-dev; do
+            echo "::group::$d"
+            (cd "$d" && tofu init -backend=false -input=false && tofu validate)
+            if [ -d "$d/tests" ]; then (cd "$d" && tofu test); fi
+            echo "::endgroup::"
+          done
+      - name: tflint
+        run: |
+          tflint --init
+          tflint --recursive
+      - name: trivy config scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: install kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | sudo tar xz -C /usr/local/bin kubeconform
+      - name: render and schema check every overlay
+        run: scripts/validate.sh
+      - name: trivy config scan on manifests
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: apps
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+      - name: rendered diff against the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add ../base "origin/${{ github.base_ref }}"
+          (cd ../base && RENDER_DIR="$GITHUB_WORKSPACE/.work/base" scripts/validate.sh >/dev/null 2>&1 || true)
+          {
+            echo '## Rendered Kubernetes diff vs base'
+            echo '```diff'
+            diff -ru .work/base .work/rendered || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # git mode pulls this repo from GitHub, so it only runs on pushes to main.
+        mode: ${{ fromJSON(github.event_name == 'push' && '["oci","git"]' || '["oci"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: fluxcd/flux2/action@v2.10.1
+        with:
+          version: ${{ env.FLUX_VERSION }}
+      - name: bring up the platform
+        run: |
+          flag=""; [ "${{ matrix.mode }}" = oci ] && flag="--oci"
+          scripts/local-up.sh $flag
+      - name: assertions
+        run: scripts/test.sh
+      - name: backup and restore
+        run: scripts/restore-test.sh
+      - name: debug output on failure
+        if: failure()
+        run: |
+          flux get all -A || true
+          kubectl get pods -A || true
+          kubectl -n orders describe cluster orders-db || true

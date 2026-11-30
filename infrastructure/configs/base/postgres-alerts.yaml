@@ -1,0 +1,52 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: postgres-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: postgres.availability
+      rules:
+        - alert: PostgresInstanceDown
+          expr: cnpg_collector_up == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Postgres instance {{ $labels.pod }} is down"
+            runbook: docs/runbooks/instance-down.md
+        - alert: PostgresReplicationLagHigh
+          expr: cnpg_pg_replication_lag > 30
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Replica {{ $labels.pod }} is {{ $value }}s behind the primary"
+            runbook: docs/runbooks/replication-lag.md
+    - name: postgres.backups
+      rules:
+        - alert: PostgresWALArchiveFailing
+          expr: increase(cnpg_pg_stat_archiver_failed_count[15m]) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WAL archiving is failing on {{ $labels.pod }}"
+            runbook: docs/runbooks/backup-failing.md
+        - alert: PostgresNoRecentBackup
+          expr: time() - max by (namespace, cluster) (cnpg_collector_last_available_backup_timestamp) > 129600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No successful backup for {{ $labels.cluster }} in 36 hours"
+            runbook: docs/runbooks/backup-failing.md
+    - name: postgres.capacity
+      rules:
+        - alert: PostgresConnectionsNearLimit
+          expr: sum by (pod) (cnpg_backends_total) / max by (pod) (cnpg_pg_settings_setting{name="max_connections"}) > 0.8
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} is using over 80% of max_connections"

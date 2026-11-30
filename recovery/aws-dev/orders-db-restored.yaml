@@ -1,0 +1,24 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: orders-db-restored
+  namespace: orders
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11
+  storage:
+    size: 20Gi
+    storageClass: gp3
+  serviceAccountTemplate:
+    metadata:
+      annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/REPLACE-with-tofu-output-backup-role
+  bootstrap:
+    recovery:
+      source: orders-db
+  externalClusters:
+    - name: orders-db
+      barmanObjectStore:
+        destinationPath: s3://REPLACE-with-backup-bucket/orders-db
+        s3Credentials:
+          inheritFromIAMRole: true

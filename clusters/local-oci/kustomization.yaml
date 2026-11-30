@@ -1,0 +1,23 @@
+# Same as clusters/local, but the source is a local OCI registry instead of GitHub.
+# Used to test uncommitted changes on kind (scripts/local-up.sh --oci).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../local
+  - oci-source.yaml
+patches:
+  - target:
+      kind: GitRepository
+      name: platform
+    patch: |-
+      $patch: delete
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      metadata:
+        name: platform
+  - target:
+      kind: Kustomization
+    patch: |-
+      - op: replace
+        path: /spec/sourceRef/kind
+        value: OCIRepository

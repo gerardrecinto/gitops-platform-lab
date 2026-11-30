@@ -1,0 +1,105 @@
+# S3-compatible target for backups on kind. Stands in for S3. Not for real data:
+# the credentials below are public placeholders and the volume is an emptyDir.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: object-store
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-root
+  namespace: object-store
+type: Opaque
+stringData:
+  ROOT_ACCESS_KEY: lab-access
+  ROOT_SECRET_KEY: lab-secret-not-real
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: s3
+  namespace: object-store
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: s3
+  template:
+    metadata:
+      labels:
+        app: s3
+    spec:
+      containers:
+        - name: versitygw
+          image: versity/versitygw:v1.11.0
+          args: ["--port", ":7070", "posix", "/data"]
+          envFrom:
+            - secretRef:
+                name: s3-root
+          ports:
+            - containerPort: 7070
+          readinessProbe:
+            tcpSocket:
+              port: 7070
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: s3
+  namespace: object-store
+spec:
+  selector:
+    app: s3
+  ports:
+    - port: 7070
+      targetPort: 7070
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-bucket
+  namespace: object-store
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: aws-cli
+          image: amazon/aws-cli:2.22.35
+          command: ["aws", "--endpoint-url", "http://s3.object-store.svc:7070", "s3", "mb", "s3://cnpg-backups"]
+          envFrom:
+            - secretRef:
+                name: s3-root
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: s3-root
+                  key: ROOT_ACCESS_KEY
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: s3-root
+                  key: ROOT_SECRET_KEY
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi

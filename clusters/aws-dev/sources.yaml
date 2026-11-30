@@ -1,0 +1,11 @@
+# The one source of truth. Flux pulls from here; nothing pushes to the cluster.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: https://github.com/gerardrecinto/gitops-platform-lab
+  ref:
+    branch: main

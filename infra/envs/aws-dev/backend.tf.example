@@ -1,0 +1,10 @@
+# Copy to backend.tf and fill in. Any S3-compatible backend works, including MinIO or R2.
+terraform {
+  backend "s3" {
+    bucket       = "REPLACE-with-your-state-bucket"
+    key          = "gitops-platform-lab/aws-dev.tfstate"
+    region       = "us-west-2"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

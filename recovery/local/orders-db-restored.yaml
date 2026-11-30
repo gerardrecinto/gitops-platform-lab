@@ -1,0 +1,39 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: orders-db-restored
+  namespace: orders
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11
+  storage:
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  env:
+    - name: AWS_DEFAULT_REGION
+      value: us-east-1
+  bootstrap:
+    recovery:
+      source: orders-db
+      # Add a recoveryTarget to stop at a point in time:
+      # recoveryTarget:
+      #   targetTime: "2026-11-30 10:15:00+00"
+  externalClusters:
+    - name: orders-db
+      barmanObjectStore:
+        destinationPath: s3://cnpg-backups/orders-db
+        endpointURL: http://s3.object-store.svc:7070
+        s3Credentials:
+          accessKeyId:
+            name: backup-s3
+            key: ACCESS_KEY_ID
+          secretAccessKey:
+            name: backup-s3
+            key: ACCESS_SECRET_KEY
+        wal:
+          maxParallel: 2

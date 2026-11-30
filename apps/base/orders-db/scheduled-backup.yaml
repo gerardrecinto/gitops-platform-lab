@@ -1,0 +1,12 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: orders-db-daily
+  namespace: orders
+spec:
+  # Six fields: seconds first. Daily at 02:00 UTC.
+  schedule: "0 0 2 * * *"
+  backupOwnerReference: self
+  cluster:
+    name: orders-db
+  target: prefer-standby

@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: HelmRelease
+      name: kube-prometheus-stack
+    patch: |-
+      - op: add
+        path: /spec/values/alertmanager
+        value:
+          enabled: false
+      - op: add
+        path: /spec/values/nodeExporter
+        value:
+          enabled: false
+      - op: add
+        path: /spec/values/prometheus-node-exporter
+        value:
+          enabled: false
+      # kind control plane components are not scrapeable the usual way.
+      - op: add
+        path: /spec/values/kubeEtcd
+        value:
+          enabled: false
+      - op: add
+        path: /spec/values/kubeControllerManager
+        value:
+          enabled: false
+      - op: add
+        path: /spec/values/kubeScheduler
+        value:
+          enabled: false
+      - op: add
+        path: /spec/values/kubeProxy
+        value:
+          enabled: false

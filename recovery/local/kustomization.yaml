@@ -1,0 +1,5 @@
+# Not synced by Flux. Applied by hand (or scripts/restore-test.sh) during a restore.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - orders-db-restored.yaml

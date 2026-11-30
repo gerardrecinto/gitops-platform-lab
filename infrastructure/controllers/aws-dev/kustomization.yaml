@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: HelmRelease
+      name: kube-prometheus-stack
+    patch: |-
+      - op: replace
+        path: /spec/values/prometheus/prometheusSpec/retention
+        value: 15d
+      - op: add
+        path: /spec/values/prometheus/prometheusSpec/storageSpec
+        value:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: gp3
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 20Gi
+      # Admin password comes from a Secret created outside Git. See README.
+      - op: add
+        path: /spec/values/grafana/admin
+        value:
+          existingSecret: grafana-admin
+          userKey: admin-user
+          passwordKey: admin-password
