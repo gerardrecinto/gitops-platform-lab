@@ -1,5 +1,7 @@
 # gitops-platform-lab
 
+**Live site:** [https://gerardrecinto.github.io/gitops-platform-lab/](https://gerardrecinto.github.io/gitops-platform-lab/)
+
 [![ci](https://github.com/gerardrecinto/gitops-platform-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/gerardrecinto/gitops-platform-lab/actions/workflows/ci.yml)
 
 A small Kubernetes platform managed by Flux: a Postgres database with backup and restore, a service on top of it, metrics and alerts, and OpenTofu for the AWS side. It runs on a laptop with kind and needs no cloud account.
